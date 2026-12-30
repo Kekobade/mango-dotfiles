@@ -1,0 +1,151 @@
+{
+  "layer": "top",
+  "position": "top",
+  "height": 24,
+  "spacing": 0,
+  "modules-left": [
+    "ext/workspaces",
+    "custom/layout",
+    "wlr/taskbar"
+  ],
+  "modules-center": [
+    "clock"
+  ],
+  "modules-right": [
+    "custom/rec",
+    "custom/media",
+    "custom/clipboard",
+    "backlight",
+    "bluetooth",
+    "network",
+    "pulseaudio",
+    "battery",
+    "group/tray-drawer",
+    "custom/power"
+  ],
+  "ext/workspaces": {
+    "format": "{name}",
+    "ignore-hidden": false,
+    "on-click": "activate",
+    "sort-by-id": true
+  },
+  "custom/layout": {
+    "exec": "python3 __ROOT__/scripts/waybar-layout.py",
+    "restart-interval": 3,
+    "on-click": "mmsg dispatch switch_layout",
+    "tooltip": false
+  },
+  "wlr/taskbar": {
+    "format": "'{title}'",
+    "max-length": 28,
+    "all-outputs": false,
+    "active-first": false,
+    "active-only": true,
+    "on-click": "activate",
+    "on-click-middle": "close",
+    "tooltip-format": "{title}"
+  },
+  "clock": {
+    "interval": 30,
+    "format": "󰥔 {:%H:%M}",
+    "tooltip-format": "{:%A, %B %d, %Y}",
+    "on-click": "python3 __ROOT__/scripts/panels/calendar.py"
+  },
+  "custom/rec": {
+    "exec": "pgrep -x wf-recorder >/dev/null && echo '● REC' || true",
+    "interval": 2,
+    "on-click": "__ROOT__/scripts/mangocapture.sh rec-stop",
+    "tooltip": false
+  },
+  "custom/media": {
+    "exec": "__ROOT__/scripts/media-status.sh",
+    "return-type": "json",
+    "interval": 2,
+    "on-click": "playerctl play-pause",
+    "on-scroll-up": "playerctl next",
+    "on-scroll-down": "playerctl previous"
+  },
+  "custom/clipboard": {
+    "format": "󰅍",
+    "on-click": "python3 __ROOT__/scripts/panels/clipboard.py",
+    "tooltip-format": "Clipboard"
+  },
+  "backlight": {
+    "format": "󰃟",
+    "on-click": "python3 __ROOT__/scripts/panels/brightness.py",
+    "on-scroll-up": "brightnessctl set +5%",
+    "on-scroll-down": "brightnessctl set 5%-",
+    "tooltip-format": "Display · {percent}%"
+  },
+  "bluetooth": {
+    "format": "󰂯",
+    "format-connected": "󰂯",
+    "format-disabled": "󰂲",
+    "on-click": "python3 __ROOT__/scripts/panels/bluetooth.py",
+    "on-click-right": "__ROOT__/scripts/bt-toggle.sh",
+    "tooltip-format": "Bluetooth · {status}",
+    "tooltip-format-connected": "Bluetooth · {device_enumerate}",
+    "tooltip-format-enumerate-connected": "{device_alias}"
+  },
+  "network": {
+    "interval": 5,
+    "format-wifi": "{icon}",
+    "format-icons": ["󰤯", "󰤟", "󰤢", "󰤥", "󰤨"],
+    "format-ethernet": "󰈀",
+    "format-disconnected": "󰤭",
+    "on-click": "python3 __ROOT__/scripts/panels/wifi.py",
+    "on-click-right": "__ROOT__/scripts/wifi-toggle.sh",
+    "tooltip-format-wifi": "Wi-Fi · {essid} ({signalStrength}%)",
+    "tooltip-format-ethernet": "Ethernet · {ifname}",
+    "tooltip-format-disconnected": "Wi-Fi · Disconnected"
+  },
+  "pulseaudio": {
+    "scroll-step": 5,
+    "format": "󰕾 {volume}%{format_source}",
+    "format-muted": "󰝟{format_source}",
+    "format-source": "",
+    "format-source-muted": " 󰍭",
+    "on-click": "python3 __ROOT__/scripts/panels/audio.py",
+    "on-click-middle": "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle",
+    "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
+    "on-scroll-up": "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+",
+    "on-scroll-down": "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-",
+    "tooltip-format": "Volume · {volume}%\n{desc}"
+  },
+  "battery": {
+    "interval": 30,
+    "states": {
+      "warning": 25,
+      "critical": 12
+    },
+    "format": "󰁹 {capacity}%",
+    "format-charging": "󰂄 {capacity}%",
+    "on-click": "python3 __ROOT__/scripts/panels/power.py",
+    "tooltip-format": "Battery · {capacity}% ({timeTo})"
+  },
+  "group/tray-drawer": {
+    "orientation": "inherit",
+    "drawer": {
+      "transition-duration": 160,
+      "click-to-reveal": true,
+      "children-class": "tray-child"
+    },
+    "modules": [
+      "custom/tray-toggle",
+      "tray"
+    ]
+  },
+  "custom/tray-toggle": {
+    "format": "◂",
+    "tooltip-format": "System tray"
+  },
+  "tray": {
+    "icon-size": 13,
+    "spacing": 5
+  },
+  "custom/power": {
+    "format": "󰐥",
+    "on-click": "python3 __ROOT__/scripts/panels/power.py",
+    "tooltip-format": "Power"
+  }
+}

@@ -1,0 +1,91 @@
+/* Minimal monochrome Rofi config (inspired by adi1090x minimal dark layouts) */
+configuration {
+    modes: "drun,run,window";
+    show-icons: true;
+    display-drun: "";
+    display-run: ">";
+    display-window: "win";
+    drun-display-format: "{name}";
+    font: "JetBrains Mono 10";
+    disable-history: false;
+    case-sensitive: false;
+    terminal: "foot";
+}
+
+@import "colors.rasi"
+
+* {
+    background-color: @bg;
+    text-color: @fg;
+    border-color: @border-active;
+    margin: 0;
+    padding: 0;
+}
+
+window {
+    width: 460px;
+    border: 1px;
+    border-radius: 0px;
+    padding: 12px;
+    background-color: @bg;
+}
+
+mainbox {
+    spacing: 10px;
+    background-color: transparent;
+}
+
+inputbar {
+    children: [ prompt, entry ];
+    spacing: 8px;
+    padding: 6px 8px;
+    border: 1px;
+    border-color: @border;
+    background-color: @bg-alt;
+}
+
+prompt {
+    text-color: @muted;
+    background-color: transparent;
+}
+
+entry {
+    placeholder: "search apps...";
+    placeholder-color: @muted;
+    background-color: transparent;
+}
+
+listview {
+    lines: 8;
+    columns: 1;
+    scrollbar: false;
+    spacing: 2px;
+    background-color: transparent;
+}
+
+element {
+    padding: 6px 8px;
+    spacing: 10px;
+    border-radius: 0px;
+    background-color: transparent;
+}
+
+element selected.normal {
+    background-color: @accent;
+    text-color: @accent-fg;
+}
+
+element-icon {
+    size: 18px;
+    background-color: transparent;
+}
+
+element-text {
+    background-color: transparent;
+    text-color: inherit;
+    vertical-align: 0.5;
+}
+
+//@theme "/usr/share/rofi/themes/Arc-Dark.rasi"
+
+@theme "/usr/share/rofi/themes/android_notification.rasi"

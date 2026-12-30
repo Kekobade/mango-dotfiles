@@ -1,0 +1,151 @@
+@import "colors.css";
+
+* {
+  font-family: "JetBrains Mono", "FiraCode Nerd Font", monospace;
+  font-size: 11px;
+  font-weight: 400;
+  border: none;
+  border-radius: 0;
+  min-height: 0;
+  box-shadow: none;
+}
+
+window#waybar {
+  background-color: @bg;
+  color: @fg;
+  border-bottom: 1px solid @border;
+}
+
+tooltip {
+  background-color: @bg;
+  color: @fg;
+  border: 1px solid @border_active;
+  border-radius: 0;
+}
+
+tooltip label {
+  color: @fg;
+  padding: 4px 6px;
+}
+
+#workspaces {
+  margin: 0;
+  padding: 0 0 0 4px;
+}
+
+#workspaces button {
+  padding: 0 6px;
+  margin: 0;
+  background: transparent;
+  color: @muted;
+  border-radius: 0;
+}
+
+#workspaces button.active {
+  background-color: @accent;
+  color: @accent_fg;
+}
+
+#workspaces button.urgent {
+  background-color: @urgent;
+  color: @bg;
+}
+
+#custom-layout {
+  padding: 0 7px;
+  color: @muted;
+}
+
+#taskbar {
+  padding: 0 4px;
+}
+
+#taskbar button {
+  padding: 0 4px;
+  color: @muted;
+  background: transparent;
+  border-radius: 0;
+}
+
+#taskbar button.active {
+  color: @fg;
+}
+
+#clock {
+  padding: 0 12px;
+  color: @fg;
+  font-weight: 600;
+}
+
+#custom-rec {
+  padding: 0 8px;
+  color: @urgent;
+  font-weight: 600;
+}
+
+#custom-media {
+  color: @muted;
+  padding: 0 8px;
+}
+
+#custom-clipboard,
+#backlight,
+#bluetooth,
+#network,
+#pulseaudio,
+#battery,
+#custom-tray-toggle,
+#tray,
+#custom-power {
+  padding: 0 7px;
+  color: @fg;
+}
+
+#custom-clipboard,
+#backlight,
+#bluetooth,
+#network,
+#custom-power {
+  font-size: 12px;
+}
+
+#custom-tray-toggle {
+  color: @muted;
+  padding: 0 5px;
+}
+
+#custom-clipboard:hover,
+#custom-media:hover,
+#backlight:hover,
+#bluetooth:hover,
+#network:hover,
+#pulseaudio:hover,
+#battery:hover,
+#clock:hover,
+#custom-power:hover {
+  color: @accent;
+  background-color: @bg_alt;
+}
+
+#tray > .passive {
+  -gtk-icon-effect: dim;
+}
+
+#tray > .needs-attention {
+  color: @urgent;
+}
+
+#battery.warning,
+#pulseaudio.muted,
+#bluetooth.disabled,
+#network.disconnected {
+  color: @muted;
+}
+
+#battery.critical {
+  color: @urgent;
+}
+
+#custom-power {
+  padding-right: 10px;
+}

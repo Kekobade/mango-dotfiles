@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>home</title>
+  <link rel="stylesheet" href="theme.css">
+  <style>
+    :root {
+      --bg: #0f1214;
+      --bg-alt: #040505;
+      --fg: #e6e2d6;
+      --muted: #aaaaaa;
+      --border: #333333;
+      --accent: #e7a15a;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: "JetBrains Mono", monospace;
+      font-size: 14px;
+      line-height: 1.65;
+    }
+    main {
+      max-width: 66ch;
+      margin: 4rem auto;
+      padding: 0 1.5rem 4rem;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 1rem;
+      margin-bottom: 2rem;
+    }
+    h1 {
+      font-size: 1.35rem;
+      font-weight: 600;
+      margin: 0 0 0.25rem;
+      letter-spacing: -0.01em;
+    }
+    .subtitle {
+      color: var(--muted);
+      margin: 0;
+      font-size: 0.9rem;
+    }
+    h2 {
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-transform: lowercase;
+      color: var(--accent);
+      margin: 2rem 0 0.6rem;
+      letter-spacing: 0.04em;
+    }
+    ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      border-top: 1px solid var(--border);
+    }
+    li {
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.55rem 0;
+      border-bottom: 1px solid var(--border);
+    }
+    a {
+      color: var(--fg);
+      text-decoration: underline;
+      text-underline-offset: 4px;
+      text-decoration-thickness: 1px;
+    }
+    a:hover {
+      color: var(--accent);
+    }
+    .desc {
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+    footer {
+      margin-top: 2.5rem;
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>~/start</h1>
+      <p class="subtitle">calm reading &amp; writing. no feeds. no javascript.</p>
+    </header>
+
+    <section>
+      <h2>reading</h2>
+      <ul>
+        <li><a href="https://xn--gckvb8fzb.com/the-small-web-101/">the small web 101</a><span class="desc">marius</span></li>
+        <li><a href="https://gegu.hu/philosophy/">gegu.hu / philosophy</a><span class="desc">minimalism</span></li>
+        <li><a href="https://solar.lowtechmagazine.com/">low-tech magazine</a><span class="desc">essays</span></li>
+        <li><a href="https://motherfuckingwebsite.com/">minimal web notes</a><span class="desc">reference</span></li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>system &amp; docs</h2>
+      <ul>
+        <li><a href="https://docs.fedoraproject.org/en-US/fedora/f45/">fedora 45 docs</a><span class="desc">official</span></li>
+        <li><a href="https://github.com/mangowm/mango/wiki">mangowm wiki</a><span class="desc">compositor</span></li>
+        <li><a href="https://wiki.archlinux.org/">arch wiki</a><span class="desc">linux manual</span></li>
+        <li><a href="https://developer.mozilla.org/en-US/">mdn web docs</a><span class="desc">reference</span></li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>search</h2>
+      <ul>
+        <li><a href="https://html.duckduckgo.com/html/">duckduckgo html</a><span class="desc">no-js search</span></li>
+        <li><a href="https://wiby.me/">wiby</a><span class="desc">small web index</span></li>
+        <li><a href="https://en.wikipedia.org/wiki/Special:Search">wikipedia</a><span class="desc">encyclopedia</span></li>
+      </ul>
+    </section>
+
+    <footer>
+      local file · zero tracking · theme follows ~/dotfiles-mango/scripts/theme.py
+    </footer>
+  </main>
+</body>
+</html>

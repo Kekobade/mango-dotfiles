@@ -1,0 +1,10 @@
+[Default]
+save_dir=$HOME/Pictures/Screenshots
+save_filename_format=mango-%Y%m%d-%H%M%S.png
+show_panel=true
+line_size=3
+text_size=16
+text_font=JetBrains Mono
+paint_mode=arrow
+early_exit=false
+auto_save=false
