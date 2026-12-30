@@ -22,7 +22,7 @@ sudo dnf install mango mango-contrib jetbrains-mono-fonts foot waybar fuzzel mak
 ```
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/mango-dotfiles.git ~/dotfiles-mango
+git clone https://github.com/kekobade/mango-dotfiles.git ~/dotfiles-mango
 cd ~/dotfiles-mango
 ./apply-configs.sh
 ```
