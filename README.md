@@ -49,6 +49,10 @@ Drop wallpapers into `~/Pictures/Wallpapers/`, choose **Mango** at login, and pr
 | `Super+/` | Keybinding sheet |
 | `Super+Shift+R` / `Super+Shift+E` | Reload / Exit |
 
+## MangoCapture
+
+https://github.com/Kekobade/mangocapture
+
 ## Uninstall
 
 ```bash
