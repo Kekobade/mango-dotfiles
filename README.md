@@ -2,15 +2,15 @@
 
 Minimal **MangoWM** dotfiles for Fedora (keeps KDE Plasma intact).
 
-![desktop](showcase/desktop.png)
+![desktop](showcase/3.png)
 
-![wallpaper picker](showcase/wallpaper-picker.png)
+![wallpaper picker](showcase/6.png)
 
-![capture overlay](showcase/capture-overlay.png)
+![capture overlay](showcase/2.png)
 
 | Settings | Display & Focus | Calendar |
 |---|---|---|
-| ![settings](showcase/settings-panel.png) | ![display](showcase/display-panel.png) | ![calendar](showcase/calendar-panel.png) |
+| ![settings](showcase/5.png) | ![display](showcase/4.png) | ![calendar](showcase/1.png) |
 
 ## Install (Fedora 45)
 
