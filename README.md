@@ -27,11 +27,11 @@ cd ~/dotfiles-mango
 ./apply-configs.sh
 ```
 
+Drop wallpapers into `~/Pictures/Wallpapers/`, choose **Mango** at login, and press `Super+Shift+P`.
+
 ## Installation Of MangoCapture
 
 Github Repo: https://github.com/kekobade/mangocapture
-
-Drop wallpapers into `~/Pictures/Wallpapers/`, choose **Mango** at login, and press `Super+Shift+P`.
 
 ## Key Shortcuts
 
