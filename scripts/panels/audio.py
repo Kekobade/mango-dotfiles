@@ -23,8 +23,11 @@ def pactl_json(kind):
 
 
 def fetch_audio():
-    def_sink = subprocess.check_output(["pactl", "get-default-sink"], text=True).strip()
-    def_src = subprocess.check_output(["pactl", "get-default-source"], text=True).strip()
+    info = json.loads(
+        subprocess.check_output(["pactl", "--format=json", "info"], text=True)
+    )
+    def_sink = info.get("default_sink_name", "")
+    def_src = info.get("default_source_name", "")
     sinks = [
         {
             "name": s["name"],
@@ -75,7 +78,7 @@ class AudioPanel(LayerPanel):
         foot = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         foot.set_margin_top(6)
         btn_full = Gtk.Button(label="Open full mixer (pavucontrol)")
-        btn_full.connect("clicked", lambda _b: (subprocess.Popen(["pavucontrol"], start_new_session=True), self.destroy()))
+        btn_full.connect("clicked", lambda _b: (subprocess.Popen(["pavucontrol"], start_new_session=True), self._close()))
         foot.pack_end(btn_full, False, False, 0)
         self.root.pack_start(foot, False, False, 0)
 
@@ -158,7 +161,7 @@ class AudioPanel(LayerPanel):
         for s in data["sinks"]:
             row = self._slider_row(
                 "󰕾", "󰝟", s["desc"], s["vol"], s["mute"],
-                lambda v, n=s["name"]: subprocess.run(["pactl", "set-sink-volume", n, f"{v}%"], check=False),
+                lambda v, n=s["name"]: subprocess.Popen(["pactl", "set-sink-volume", n, f"{v}%"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL),
                 lambda n=s["name"]: subprocess.run(["pactl", "set-sink-mute", n, "toggle"], check=False),
                 active_card=s["default"],
             )
@@ -173,7 +176,7 @@ class AudioPanel(LayerPanel):
         for s in data["sources"]:
             row = self._slider_row(
                 "󰍬", "󰍭", s["desc"], s["vol"], s["mute"],
-                lambda v, n=s["name"]: subprocess.run(["pactl", "set-source-volume", n, f"{v}%"], check=False),
+                lambda v, n=s["name"]: subprocess.Popen(["pactl", "set-source-volume", n, f"{v}%"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL),
                 lambda n=s["name"]: subprocess.run(["pactl", "set-source-mute", n, "toggle"], check=False),
                 active_card=s["default"],
             )
@@ -193,7 +196,7 @@ class AudioPanel(LayerPanel):
             for a in data["apps"]:
                 row = self._slider_row(
                     "󰝚", "󰝟", a["name"], a["vol"], a["mute"],
-                    lambda v, idx=a["index"]: subprocess.run(["pactl", "set-sink-input-volume", idx, f"{v}%"], check=False),
+                    lambda v, idx=a["index"]: subprocess.Popen(["pactl", "set-sink-input-volume", idx, f"{v}%"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL),
                     lambda idx=a["index"]: subprocess.run(["pactl", "set-sink-input-mute", idx, "toggle"], check=False),
                 )
                 self.body.pack_start(row, False, False, 0)

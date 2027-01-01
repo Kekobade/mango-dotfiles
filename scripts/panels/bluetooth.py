@@ -139,11 +139,10 @@ class BluetoothPanel(LayerPanel):
         self.le_footer.pack_end(self.le_btn, False, False, 0)
         self.root.pack_start(self.le_footer, False, False, 0)
 
-        # Load immediately so paired devices show on frame 1
-        try:
-            self._render(fetch_bt())
-        except Exception as exc:
-            self._render(exc)
+        # Open immediately on frame 1 while bluetoothctl queries run in background.
+        self.le_footer.set_no_show_all(True)
+        self.le_footer.hide()
+        self.refresh()
 
     def _set_status(self, text, urgent=False):
         ctx = self.status_lbl.get_style_context()

@@ -4,6 +4,7 @@
   "height": 24,
   "spacing": 0,
   "modules-left": [
+    "custom/launcher",
     "ext/workspaces",
     "custom/layout",
     "wlr/taskbar"
@@ -13,7 +14,9 @@
   ],
   "modules-right": [
     "custom/rec",
+    "image#media-art",
     "custom/media",
+    "custom/cava",
     "custom/clipboard",
     "backlight",
     "bluetooth",
@@ -23,6 +26,11 @@
     "group/tray-drawer",
     "custom/power"
   ],
+  "custom/launcher": {
+    "format": "",
+    "on-click": "__ROOT__/scripts/launcher.sh",
+    "tooltip-format": "Apps"
+  },
   "ext/workspaces": {
     "format": "{name}",
     "ignore-hidden": false,
@@ -30,7 +38,7 @@
     "sort-by-id": true
   },
   "custom/layout": {
-    "exec": "python3 __ROOT__/scripts/waybar-layout.py",
+    "exec": "__ROOT__/scripts/waybar-layout.sh",
     "restart-interval": 3,
     "on-click": "mmsg dispatch switch_layout",
     "tooltip": false
@@ -53,17 +61,38 @@
   },
   "custom/rec": {
     "exec": "pgrep -x wf-recorder >/dev/null && echo '● REC' || true",
-    "interval": 2,
+    "interval": 3,
     "on-click": "__ROOT__/scripts/mangocapture.sh rec-stop",
     "tooltip": false
+  },
+  "image#media-art": {
+    "exec": "python3 __ROOT__/scripts/media-art.py",
+    "size": 16,
+    "interval": 3,
+    "tooltip": false,
+    "on-click": "python3 __ROOT__/scripts/panels/media.py",
+    "on-click-right": "__ROOT__/scripts/media-status.sh play-pause",
+    "on-scroll-up": "__ROOT__/scripts/media-status.sh next",
+    "on-scroll-down": "__ROOT__/scripts/media-status.sh previous"
   },
   "custom/media": {
     "exec": "__ROOT__/scripts/media-status.sh",
     "return-type": "json",
-    "interval": 2,
-    "on-click": "playerctl play-pause",
-    "on-scroll-up": "playerctl next",
-    "on-scroll-down": "playerctl previous"
+    "interval": 3,
+    "max-length": 30,
+    "on-click": "python3 __ROOT__/scripts/panels/media.py",
+    "on-click-right": "__ROOT__/scripts/media-status.sh play-pause",
+    "on-scroll-up": "__ROOT__/scripts/media-status.sh next",
+    "on-scroll-down": "__ROOT__/scripts/media-status.sh previous"
+  },
+  "custom/cava": {
+    "exec": "python3 __ROOT__/scripts/media-cava.py",
+    "return-type": "json",
+    "markup": "pango",
+    "restart-interval": 2,
+    "tooltip-format": "Sound bar · right-click to switch style",
+    "on-click": "python3 __ROOT__/scripts/panels/media.py",
+    "on-click-right": "python3 __ROOT__/scripts/media-cava.py --next"
   },
   "custom/clipboard": {
     "format": "󰅍",
@@ -73,8 +102,8 @@
   "backlight": {
     "format": "󰃟",
     "on-click": "python3 __ROOT__/scripts/panels/brightness.py",
-    "on-scroll-up": "brightnessctl set +5%",
-    "on-scroll-down": "brightnessctl set 5%-",
+    "on-scroll-up": "__ROOT__/scripts/osd-ctl.sh bri +5%",
+    "on-scroll-down": "__ROOT__/scripts/osd-ctl.sh bri 5%-",
     "tooltip-format": "Display · {percent}%"
   },
   "bluetooth": {
@@ -106,10 +135,10 @@
     "format-source": "",
     "format-source-muted": " 󰍭",
     "on-click": "python3 __ROOT__/scripts/panels/audio.py",
-    "on-click-middle": "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle",
-    "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
-    "on-scroll-up": "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+",
-    "on-scroll-down": "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-",
+    "on-click-middle": "__ROOT__/scripts/osd-ctl.sh mic-mute",
+    "on-click-right": "__ROOT__/scripts/osd-ctl.sh vol-mute",
+    "on-scroll-up": "__ROOT__/scripts/osd-ctl.sh vol 5%+",
+    "on-scroll-down": "__ROOT__/scripts/osd-ctl.sh vol 5%-",
     "tooltip-format": "Volume · {volume}%\n{desc}"
   },
   "battery": {
@@ -120,7 +149,7 @@
     },
     "format": "󰁹 {capacity}%",
     "format-charging": "󰂄 {capacity}%",
-    "on-click": "python3 __ROOT__/scripts/panels/power.py",
+    "on-click": "python3 __ROOT__/scripts/panels/battery.py",
     "tooltip-format": "Battery · {capacity}% ({timeTo})"
   },
   "group/tray-drawer": {

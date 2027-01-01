@@ -2,7 +2,8 @@
 # wifi-toggle.sh — Instant one-click Wi-Fi ON/OFF toggle (right-click Wi-Fi icon on Waybar).
 set -euo pipefail
 
-NOTIFY="$HOME/dotfiles-mango/scripts/notify.sh"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+NOTIFY="$ROOT/scripts/notify.sh"
 state="$(nmcli radio wifi)"
 
 if [ "${1:-}" = "--status" ]; then

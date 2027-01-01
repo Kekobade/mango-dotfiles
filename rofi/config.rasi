@@ -1,4 +1,4 @@
-/* Minimal monochrome Rofi config (inspired by adi1090x minimal dark layouts) */
+/* Minimal Rofi config — fully synced to MangoWM theme + live transparency */
 configuration {
     modes: "drun,run,window";
     show-icons: true;
@@ -15,43 +15,49 @@ configuration {
 @import "colors.rasi"
 
 * {
-    background-color: @bg;
+    background-color: transparent;
     text-color: @fg;
     border-color: @border-active;
     margin: 0;
     padding: 0;
+    spacing: 0;
 }
 
 window {
     width: 460px;
     border: 1px;
     border-radius: 0px;
+    border-color: @border-active;
     padding: 12px;
     background-color: @bg;
+    transparency: "real";
 }
 
 mainbox {
     spacing: 10px;
     background-color: transparent;
+    children: [ inputbar, listview ];
 }
 
 inputbar {
     children: [ prompt, entry ];
     spacing: 8px;
-    padding: 6px 8px;
+    padding: 7px 9px;
     border: 1px;
     border-color: @border;
     background-color: @bg-alt;
+    text-color: @fg;
 }
 
 prompt {
-    text-color: @muted;
+    text-color: @accent;
     background-color: transparent;
 }
 
 entry {
     placeholder: "search apps...";
     placeholder-color: @muted;
+    text-color: @fg;
     background-color: transparent;
 }
 
@@ -59,6 +65,8 @@ listview {
     lines: 8;
     columns: 1;
     scrollbar: false;
+    fixed-height: true;
+    border: 0px;
     spacing: 2px;
     background-color: transparent;
 }
@@ -67,17 +75,44 @@ element {
     padding: 6px 8px;
     spacing: 10px;
     border-radius: 0px;
+    border: 0px;
     background-color: transparent;
+    text-color: @fg;
 }
 
-element selected.normal {
+element normal.normal,
+element alternate.normal {
+    background-color: transparent;
+    text-color: @fg;
+}
+
+element normal.active,
+element alternate.active {
+    background-color: transparent;
+    text-color: @accent;
+}
+
+element normal.urgent,
+element alternate.urgent {
+    background-color: transparent;
+    text-color: @urgent;
+}
+
+element selected.normal,
+element selected.active {
     background-color: @accent;
+    text-color: @accent-fg;
+}
+
+element selected.urgent {
+    background-color: @urgent;
     text-color: @accent-fg;
 }
 
 element-icon {
     size: 18px;
     background-color: transparent;
+    vertical-align: 0.5;
 }
 
 element-text {
@@ -85,7 +120,3 @@ element-text {
     text-color: inherit;
     vertical-align: 0.5;
 }
-
-//@theme "/usr/share/rofi/themes/Arc-Dark.rasi"
-
-@theme "/usr/share/rofi/themes/android_notification.rasi"

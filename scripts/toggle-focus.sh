@@ -5,7 +5,8 @@
 
 set -euo pipefail
 
-STATE_FILE="$HOME/dotfiles-mango/.focus-mode"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+STATE_FILE="$ROOT/.focus-mode"
 ACTION="${1:-toggle}"
 DRY_RUN=0
 if [ "${2:-}" = "--dry-run" ] || [ "${1:-}" = "--dry-run" ]; then
@@ -23,6 +24,12 @@ current_state() {
 
 apply_state() {
   local target="$1"
+  local cur
+  cur="$(current_state)"
+  if [ "$cur" = "$target" ] && [ "$DRY_RUN" -eq 0 ]; then
+    echo "Focus mode: $(printf '%s' "$target" | tr '[:lower:]' '[:upper:]')"
+    return 0
+  fi
   echo "$target" > "$STATE_FILE"
 
   if [ "$DRY_RUN" -eq 1 ]; then

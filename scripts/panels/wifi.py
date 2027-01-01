@@ -158,7 +158,17 @@ class WifiPanel(LayerPanel):
         if not res["wifi_on"]:
             self.set_status("Wi-Fi is turned off.")
         else:
-            self.set_status(f"{len(self._nets)} networks found")
+            self.set_status(f"{len(self._nets)} network{'s' if len(self._nets) != 1 else ''} found")
+            # Auto-refresh once when NM cache only holds the currently connected AP.
+            if not getattr(self, "_auto_scanned", False) and len(self._nets) <= 1:
+                self._auto_scanned = True
+                self.set_status("Scanning nearby networks...")
+                def bg_scan():
+                    subprocess.run(["nmcli", "device", "wifi", "rescan"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    import time
+                    time.sleep(1.4)
+                    return fetch_state(rescan=True)
+                run_bg(bg_scan, self._on_loaded)
         self.render_list()
         return False
 
@@ -275,6 +285,7 @@ class WifiPanel(LayerPanel):
         run_bg(act, self._on_loaded)
 
     def do_disconnect(self, net):
+        self.suppress_focus_close(0.8)
         ssid = net["ssid"]
         self.set_status(f"Disconnecting {ssid}...")
         def act():
@@ -312,6 +323,7 @@ class WifiPanel(LayerPanel):
                 pw_entry.grab_focus()
 
     def do_connect_pw(self, net, pw):
+        self.suppress_focus_close(0.8)
         if not pw:
             self.set_status("Enter a password first.", urgent=True)
             return

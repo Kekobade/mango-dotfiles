@@ -2,6 +2,7 @@
 """Minimal KDE-style Settings popup: Home & Lock screen wallpapers and system actions."""
 import json
 import os
+import shutil
 import subprocess
 import sys
 
@@ -20,13 +21,16 @@ PICKER_PY = os.path.join(ROOT, "scripts", "wallpaper-picker-gui.py")
 WALLPAPER_PY = os.path.join(ROOT, "scripts", "wallpaper.py")
 LOCK_SH = os.path.join(ROOT, "scripts", "lock.sh")
 KEYS_SH = os.path.join(ROOT, "scripts", "keybinds-sheet.sh")
+CAVA_PY = os.path.join(ROOT, "scripts", "media-cava.py")
+CAVA_STATE = os.path.join(ROOT, ".cava-style")
 THUMB_CACHE = os.path.expanduser("~/.cache/mango-wp-thumbs")
 
 
 def read_json(path):
     if os.path.exists(path):
         try:
-            return json.load(open(path, "r", encoding="utf-8"))
+            with open(path, "r", encoding="utf-8") as f:
+                return json.load(f)
         except Exception:
             pass
     return {}
@@ -65,18 +69,46 @@ class SettingsPanel(LayerPanel):
             False, False, 0,
         )
 
+        # --- Sound Bar style switcher (instant live switch, zero restart) ---
+        self.root.pack_start(make_section("Sound Bar"), False, False, 0)
+        cur_cava = "blocks"
+        if os.path.exists(CAVA_STATE):
+            try:
+                with open(CAVA_STATE, "r", encoding="utf-8") as f:
+                    cur_cava = f.read().strip() or cur_cava
+            except OSError:
+                pass
+        cava_row = Gtk.Grid(column_spacing=5, row_spacing=5, column_homogeneous=True)
+        self._cava_btns = {}
+        for idx, (label, style_id) in enumerate([
+            ("Blocks", "blocks"),
+            ("Wave", "wave"),
+            ("Braille", "braille"),
+            ("Dots", "dots"),
+            ("Shade", "shade"),
+            ("Off", "off"),
+        ]):
+            b = Gtk.Button(label=label)
+            if style_id == cur_cava:
+                b.get_style_context().add_class("accent-btn")
+            b.connect("clicked", self.on_switch_cava, style_id)
+            r, c = divmod(idx, 3)
+            cava_row.attach(b, c, r, 1, 1)
+            self._cava_btns[style_id] = b
+        self.root.pack_start(cava_row, False, False, 0)
+
         # --- System ---
         self.root.pack_start(make_section("System"), False, False, 0)
-        locker = "gtklock" if subprocess.run(["which", "gtklock"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0 else "swaylock"
+        locker = "gtklock" if shutil.which("gtklock") else "swaylock"
         sys_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         lbl = Gtk.Label(label=f"Locker: {locker}", xalign=0)
         lbl.get_style_context().add_class("muted")
         sys_row.pack_start(lbl, True, True, 0)
         btn_keys = Gtk.Button(label="Shortcuts")
-        btn_keys.connect("clicked", lambda _b: (subprocess.Popen([KEYS_SH], start_new_session=True), self.destroy()))
+        btn_keys.connect("clicked", lambda _b: (subprocess.Popen([KEYS_SH], start_new_session=True), self._close()))
         sys_row.pack_end(btn_keys, False, False, 0)
         btn_lock = Gtk.Button(label="󰌾  Lock")
-        btn_lock.connect("clicked", lambda _b: (subprocess.Popen([LOCK_SH], start_new_session=True), self.destroy()))
+        btn_lock.connect("clicked", lambda _b: (subprocess.Popen([LOCK_SH], start_new_session=True), self._close()))
         sys_row.pack_end(btn_lock, False, False, 0)
         self.root.pack_start(sys_row, False, False, 0)
 
@@ -99,7 +131,7 @@ class SettingsPanel(LayerPanel):
 
         btns = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
         chg = Gtk.Button(label="Change")
-        chg.connect("clicked", lambda _b: (subprocess.Popen(["python3", PICKER_PY, "--target", target], start_new_session=True), self.destroy()))
+        chg.connect("clicked", lambda _b: (subprocess.Popen(["python3", PICKER_PY, "--target", target], start_new_session=True), self._close()))
         btns.pack_start(chg, False, False, 0)
         if target == "lock" and is_custom:
             rst = Gtk.Button(label="Reset")
@@ -107,6 +139,13 @@ class SettingsPanel(LayerPanel):
             btns.pack_start(rst, False, False, 0)
         card.pack_end(btns, False, False, 0)
         return card
+
+    def on_switch_cava(self, _btn, style_id):
+        self.suppress_focus_close(0.5)
+        for sid, b in self._cava_btns.items():
+            ctx = b.get_style_context()
+            ctx.add_class("accent-btn") if sid == style_id else ctx.remove_class("accent-btn")
+        subprocess.run(["python3", CAVA_PY, "--set", style_id], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def on_reset_lock(self, _btn):
         subprocess.run(["python3", WALLPAPER_PY, "reset-lock"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

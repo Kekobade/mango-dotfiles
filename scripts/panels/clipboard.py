@@ -18,7 +18,7 @@ def fetch_items():
 
 class ClipboardPanel(LayerPanel):
     def __init__(self):
-        super().__init__("clipboard", "󰅍  Clipboard", width=390, align="right")
+        super().__init__("clipboard", "󰅍  Clipboard", width=390, align="right", margin_right=17)
         self.items = fetch_items()
 
         btn_clear = Gtk.Button(label="Clear")

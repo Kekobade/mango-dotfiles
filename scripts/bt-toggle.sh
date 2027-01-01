@@ -2,7 +2,8 @@
 # bt-toggle.sh — Instant one-click Bluetooth ON/OFF toggle (right-click BT icon on Waybar).
 set -euo pipefail
 
-NOTIFY="$HOME/dotfiles-mango/scripts/notify.sh"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+NOTIFY="$ROOT/scripts/notify.sh"
 powered="$(bluetoothctl show | awk '/Powered:/{p=$2} END{print p}')"
 
 if [ "${1:-}" = "--status" ]; then

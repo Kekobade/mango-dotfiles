@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Shared GtkLayerShell popover base for MangoWM KDE-style themed panels."""
+import fcntl
 import json
 import os
 import signal
@@ -21,7 +22,9 @@ THEME_STATE = os.path.join(ROOT, ".current-theme")
 NOTIFY_SH = os.path.join(ROOT, "scripts", "notify.sh")
 RUNTIME_DIR = os.environ.get("XDG_RUNTIME_DIR", f"/tmp/mango-uid-{os.getuid()}")
 PID_STATE = os.path.join(RUNTIME_DIR, "mango-panel.state")
+LOCK_FILE = os.path.join(RUNTIME_DIR, "mango-panel.lock")
 BAR_HEIGHT = 24
+SAME_PANEL_DEBOUNCE = 0.65
 
 
 def notify(title, body, icon="", timeout_ms=4000):
@@ -45,7 +48,8 @@ def load_theme():
     }
     name = "warm-stone"
     if os.path.exists(THEME_STATE):
-        name = open(THEME_STATE, "r", encoding="utf-8").read().strip() or name
+        with open(THEME_STATE, "r", encoding="utf-8") as f:
+            name = f.read().strip() or name
     path = os.path.join(ROOT, "themes", f"{name}.env")
     if os.path.exists(path):
         with open(path, "r", encoding="utf-8") as f:
@@ -61,55 +65,81 @@ def load_theme():
 def _pid_alive(pid):
     try:
         os.kill(pid, 0)
-        return True
     except ProcessLookupError:
         return False
     except PermissionError:
         return True
+    try:
+        with open(f"/proc/{pid}/stat", "r", encoding="utf-8") as f:
+            state = f.read().rsplit(")", 1)[1].split()[0]
+            if state == "Z":
+                return False
+    except Exception:
+        pass
+    return True
+
+
+def _read_pid_state():
+    with open(PID_STATE, "r", encoding="utf-8") as f:
+        parts = f.read().strip().split("|")
+    old_name = parts[0]
+    old_pid = int(parts[1])
+    old_ts = float(parts[2]) if len(parts) >= 3 else 0.0
+    return old_name, old_pid, old_ts
 
 
 def acquire_toggle(panel_name):
-    """Return True to open this panel, False if we toggled a live already-open copy off."""
+    """Return True to open this panel, False if toggling off or ignoring a startup double-click."""
     os.makedirs(RUNTIME_DIR, exist_ok=True)
-    if os.path.exists(PID_STATE):
-        try:
-            old_name, old_pid_s = open(PID_STATE, "r", encoding="utf-8").read().strip().split("|", 1)
-            old_pid = int(old_pid_s)
-            if old_pid != os.getpid():
-                was_alive = False
-                try:
-                    os.kill(old_pid, signal.SIGTERM)
-                    was_alive = True
-                except ProcessLookupError:
-                    was_alive = False
-                if was_alive:
-                    # If same panel was actually alive, toggle it off; stale PID falls through and opens.
+    wait_pid = None
+    with open(LOCK_FILE, "a+", encoding="utf-8") as lf:
+        fcntl.flock(lf, fcntl.LOCK_EX)
+        if os.path.exists(PID_STATE):
+            try:
+                old_name, old_pid, old_ts = _read_pid_state()
+                if old_pid != os.getpid() and _pid_alive(old_pid):
                     if old_name == panel_name:
+                        # Ignore rapid double-click / bounce while the first instance is still opening.
+                        if old_ts > 0 and (time.time() - old_ts) < SAME_PANEL_DEBOUNCE:
+                            return False
+                        try:
+                            os.kill(old_pid, signal.SIGTERM)
+                        except ProcessLookupError:
+                            pass
                         try:
                             os.remove(PID_STATE)
                         except FileNotFoundError:
                             pass
                         return False
-                    # Switching panels: give the previous panel a moment to unmap cleanly.
-                    for _ in range(10):
-                        if not _pid_alive(old_pid):
-                            break
-                        time.sleep(0.02)
-        except Exception:
-            pass
-    tmp = f"{PID_STATE}.{os.getpid()}"
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write(f"{panel_name}|{os.getpid()}\n")
-    os.replace(tmp, PID_STATE)
+                    # Switching panels: signal old panel, claim PID_STATE now, and wait OUTSIDE lock
+                    # so old_pid's release_toggle() never deadlocks waiting for LOCK_FILE.
+                    try:
+                        os.kill(old_pid, signal.SIGTERM)
+                        wait_pid = old_pid
+                    except ProcessLookupError:
+                        pass
+            except Exception:
+                pass
+        tmp = f"{PID_STATE}.{os.getpid()}"
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(f"{panel_name}|{os.getpid()}|{time.time():.6f}\n")
+        os.replace(tmp, PID_STATE)
+    if wait_pid is not None:
+        for _ in range(20):
+            if not _pid_alive(wait_pid):
+                break
+            time.sleep(0.02)
     return True
 
 
 def release_toggle():
     try:
-        if os.path.exists(PID_STATE):
-            _, pid_s = open(PID_STATE, "r", encoding="utf-8").read().strip().split("|", 1)
-            if int(pid_s) == os.getpid():
-                os.remove(PID_STATE)
+        with open(LOCK_FILE, "a+", encoding="utf-8") as lf:
+            fcntl.flock(lf, fcntl.LOCK_EX)
+            if os.path.exists(PID_STATE):
+                _, pid, _ = _read_pid_state()
+                if pid == os.getpid():
+                    os.remove(PID_STATE)
     except Exception:
         pass
 
@@ -379,6 +409,7 @@ class LayerPanel(Gtk.Window):
         self._closing = False
         self._ever_focused = False
         self._focus_loss_id = 0
+        self._client_close_id = 0
         self._opened_at = time.monotonic()
         self._suppress_close_until = 0.0
         self._watchers = []
@@ -409,7 +440,8 @@ class LayerPanel(Gtk.Window):
         self._backdrop.connect("button-press-event", self._on_backdrop_click)
         GtkLayerShell.init_for_window(self._backdrop)
         GtkLayerShell.set_namespace(self._backdrop, f"mango-backdrop-{panel_name}")
-        GtkLayerShell.set_layer(self._backdrop, GtkLayerShell.Layer.OVERLAY)
+        # Keep backdrop strictly below the OVERLAY panel so it can never eat clicks inside the panel.
+        GtkLayerShell.set_layer(self._backdrop, GtkLayerShell.Layer.TOP)
         GtkLayerShell.set_exclusive_zone(self._backdrop, -1)
         for edge in (
             GtkLayerShell.Edge.TOP,
@@ -418,10 +450,11 @@ class LayerPanel(Gtk.Window):
             GtkLayerShell.Edge.RIGHT,
         ):
             GtkLayerShell.set_anchor(self._backdrop, edge, True)
-        GtkLayerShell.set_margin(self._backdrop, GtkLayerShell.Edge.TOP, BAR_HEIGHT + 2)
+        # Flush with the 24px top bar so sloppy_focus has no exposed gap between icon and panel.
+        GtkLayerShell.set_margin(self._backdrop, GtkLayerShell.Edge.TOP, BAR_HEIGHT)
         GtkLayerShell.set_keyboard_mode(self._backdrop, GtkLayerShell.KeyboardMode.NONE)
 
-        # Native Wayland Layer-Shell popover anchored right under the 24px top bar
+        # Native Wayland Layer-Shell popover anchored flush under the 24px top bar
         GtkLayerShell.init_for_window(self)
         GtkLayerShell.set_namespace(self, f"mango-panel-{panel_name}")
         GtkLayerShell.set_layer(self, GtkLayerShell.Layer.OVERLAY)
@@ -432,12 +465,11 @@ class LayerPanel(Gtk.Window):
         elif align == "left":
             GtkLayerShell.set_anchor(self, GtkLayerShell.Edge.LEFT, True)
             GtkLayerShell.set_margin(self, GtkLayerShell.Edge.LEFT, 8)
-        GtkLayerShell.set_margin(self, GtkLayerShell.Edge.TOP, 2)
+        GtkLayerShell.set_margin(self, GtkLayerShell.Edge.TOP, 0)
         GtkLayerShell.set_keyboard_mode(self, GtkLayerShell.KeyboardMode.ON_DEMAND)
 
         self.connect("key-press-event", self._on_key)
         self.connect("focus-in-event", self._on_focus_in)
-        self.connect("focus-out-event", self._on_focus_out)
         self.connect("destroy", self._on_destroy)
 
         self.root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
@@ -472,7 +504,7 @@ class LayerPanel(Gtk.Window):
 
     def _in_focus_grace(self):
         now = time.monotonic()
-        return (now - self._opened_at) < 0.45 or now < self._suppress_close_until
+        return (now - self._opened_at) < 0.60 or now < self._suppress_close_until
 
     def present_panel(self):
         self._opened_at = time.monotonic()
@@ -493,30 +525,13 @@ class LayerPanel(Gtk.Window):
         return True
 
     def _on_backdrop_click(self, _w, _event):
+        if (time.monotonic() - self._opened_at) < 0.25:
+            return True
         self._close()
         return True
 
     def _on_focus_in(self, _w, _event):
         self._ever_focused = True
-        if self._focus_loss_id:
-            GLib.source_remove(self._focus_loss_id)
-            self._focus_loss_id = 0
-        return False
-
-    def _on_focus_out(self, _w, _event):
-        if not self._ever_focused or self._closing or self._in_focus_grace():
-            return False
-        if self._focus_loss_id:
-            GLib.source_remove(self._focus_loss_id)
-        self._focus_loss_id = GLib.timeout_add(240, self._check_focus_lost)
-        return False
-
-    def _check_focus_lost(self):
-        self._focus_loss_id = 0
-        if self._closing or not self._ever_focused or self._in_focus_grace():
-            return False
-        if not self.has_toplevel_focus():
-            self._close()
         return False
 
     def _start_watchers(self):
@@ -564,7 +579,14 @@ class LayerPanel(Gtk.Window):
                 self._init_client_id = cid
                 return
             if cid != self._init_client_id:
-                GLib.idle_add(self._close)
+                def schedule():
+                    if self._closing or self._in_focus_grace():
+                        return False
+                    if self._client_close_id:
+                        GLib.source_remove(self._client_close_id)
+                    self._client_close_id = GLib.timeout_add(180, self._check_client_changed)
+                    return False
+                GLib.idle_add(schedule)
 
         def on_tags(obj, is_first):
             key = _active_tags_key(obj)
@@ -586,15 +608,29 @@ class LayerPanel(Gtk.Window):
                 except OSError:
                     pass
 
+    def _check_client_changed(self):
+        self._client_close_id = 0
+        if self._closing or self._in_focus_grace():
+            return False
+        # Rely on actual compositor active-client change (not flaky GTK3 has_toplevel_focus).
+        self._close()
+        return False
+
+    def _clear_timers(self):
+        if self._focus_loss_id:
+            GLib.source_remove(self._focus_loss_id)
+            self._focus_loss_id = 0
+        if self._client_close_id:
+            GLib.source_remove(self._client_close_id)
+            self._client_close_id = 0
+
     def _close(self):
         if self._closing:
             return False
         self._closing = True
         self.on_cleanup()
         self._stop_watchers()
-        if self._focus_loss_id:
-            GLib.source_remove(self._focus_loss_id)
-            self._focus_loss_id = 0
+        self._clear_timers()
         if self._backdrop is not None:
             bd, self._backdrop = self._backdrop, None
             bd.destroy()
@@ -611,22 +647,50 @@ class LayerPanel(Gtk.Window):
         self._closing = True
         self.on_cleanup()
         self._stop_watchers()
-        if self._focus_loss_id:
-            GLib.source_remove(self._focus_loss_id)
-            self._focus_loss_id = 0
+        self._clear_timers()
         if self._backdrop is not None:
             bd, self._backdrop = self._backdrop, None
             bd.destroy()
         release_toggle()
-        Gtk.main_quit()
+        if Gtk.main_level() > 0:
+            Gtk.main_quit()
 
 
 def run_panel(panel_name, factory):
     if not acquire_toggle(panel_name):
         return 0
-    win = factory()
-    for sig in (signal.SIGTERM, signal.SIGINT):
-        GLibUnix.signal_add(GLib.PRIORITY_DEFAULT, sig, lambda: (win._close(), False)[1])
-    win.present_panel()
-    Gtk.main()
-    return 0
+    # Catch SIGTERM cleanly even while factory() is still building widgets.
+    quit_early = {"flag": False}
+    def _early_term(_sig, _frame):
+        quit_early["flag"] = True
+    signal.signal(signal.SIGTERM, _early_term)
+    signal.signal(signal.SIGINT, _early_term)
+
+    win = None
+    try:
+        win = factory()
+        if quit_early["flag"]:
+            win._close()
+            return 0
+        for sig in (signal.SIGTERM, signal.SIGINT):
+            GLibUnix.signal_add(GLib.PRIORITY_DEFAULT, sig, lambda: (win._close(), False)[1])
+        win.present_panel()
+        Gtk.main()
+        return 0
+    except Exception:
+        import traceback
+        err_log = os.path.join(RUNTIME_DIR, "mango-panel.err")
+        try:
+            with open(err_log, "a", encoding="utf-8") as f:
+                f.write(f"=== {time.strftime('%Y-%m-%d %H:%M:%S')} [{panel_name}] ===\n")
+                traceback.print_exc(file=f)
+        except OSError:
+            pass
+        raise
+    finally:
+        if win is not None and not win._closing:
+            try:
+                win._close()
+            except Exception:
+                pass
+        release_toggle()

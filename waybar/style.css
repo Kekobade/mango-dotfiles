@@ -11,9 +11,21 @@
 }
 
 window#waybar {
-  background-color: @bg;
+  background-color: @bg_bar;
   color: @fg;
   border-bottom: 1px solid @border;
+}
+
+#custom-launcher {
+  padding: 0 9px 0 10px;
+  font-size: 13px;
+  color: @accent;
+  background: transparent;
+}
+
+#custom-launcher:hover {
+  color: @fg;
+  background-color: @bg_alt;
 }
 
 tooltip {
@@ -30,7 +42,7 @@ tooltip label {
 
 #workspaces {
   margin: 0;
-  padding: 0 0 0 4px;
+  padding: 0;
 }
 
 #workspaces button {
@@ -39,6 +51,11 @@ tooltip label {
   background: transparent;
   color: @muted;
   border-radius: 0;
+}
+
+#workspaces button:hover {
+  color: @fg;
+  background-color: @bg_alt;
 }
 
 #workspaces button.active {
@@ -54,6 +71,12 @@ tooltip label {
 #custom-layout {
   padding: 0 7px;
   color: @muted;
+}
+
+#custom-layout:hover,
+#custom-tray-toggle:hover {
+  color: @accent;
+  background-color: @bg_alt;
 }
 
 #taskbar {
@@ -83,9 +106,84 @@ tooltip label {
   font-weight: 600;
 }
 
+#image.media-art {
+  background-color: @bg_alt;
+  border-radius: 0;
+  border-top: 1px solid @border;
+  border-bottom: 1px solid @border;
+  border-left: 1px solid @border;
+  padding: 0 3px 0 3px;
+  margin: 2px 0;
+}
+
+#image.media-art.empty {
+  border: none;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+}
+
 #custom-media {
+  color: @fg;
+  background-color: @bg_alt;
+  border-radius: 0;
+  border-top: 1px solid @border;
+  border-bottom: 1px solid @border;
+  border-right: 1px solid @border;
+  min-width: 184px;
+  padding: 0 8px 0 4px;
+  margin: 2px 4px 2px 0;
+  font-size: 11px;
+}
+
+#custom-media.paused {
   color: @muted;
-  padding: 0 8px;
+}
+
+#custom-media.idle {
+  min-width: 0;
+  border: none;
+  padding: 0 7px;
+  margin: 0;
+  background: transparent;
+  color: @muted;
+  font-size: 12px;
+}
+
+#custom-media.idle:hover {
+  color: @accent;
+  background-color: @bg_alt;
+}
+
+#custom-cava {
+  color: @accent;
+  background-color: @bg_alt;
+  border-radius: 0;
+  border: 1px solid @border;
+  min-width: 100px;
+  padding: 0 6px;
+  margin: 2px 6px 2px 0;
+  font-size: 10px;
+  letter-spacing: 0px;
+}
+
+#custom-cava.hidden {
+  min-width: 0;
+  border: none;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+}
+
+#custom-media:hover,
+#custom-cava:hover {
+  color: @accent;
+  background-color: @bg_alt;
+}
+
+#pulseaudio,
+#battery {
+  min-width: 52px;
 }
 
 #custom-clipboard,

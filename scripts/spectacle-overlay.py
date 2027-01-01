@@ -61,7 +61,8 @@ def load_rec_prefs():
     defaults = {"fmt": "mp4", "res": "1080", "fps": 60, "qual": "balanced", "audio": False}
     try:
         if os.path.exists(REC_PREFS):
-            d = json.load(open(REC_PREFS, "r", encoding="utf-8"))
+            with open(REC_PREFS, "r", encoding="utf-8") as f:
+                d = json.load(f)
             if isinstance(d, dict):
                 defaults.update({k: d[k] for k in defaults if k in d})
     except Exception:
@@ -202,14 +203,20 @@ def draw_annotation(cr, ann, src_pil, ox=0, oy=0):
         cx1, cy1 = max(0, int(x)), max(0, int(y))
         cx2, cy2 = min(sw, int(x + w)), min(sh, int(y + h))
         if cx2 - cx1 >= 2 and cy2 - cy1 >= 2:
-            crop = src_pil.crop((cx1, cy1, cx2, cy2))
-            block = max(6, int(lw * 2.5))
-            dw = max(1, (cx2 - cx1) // block)
-            dh = max(1, (cy2 - cy1) // block)
-            pix = crop.resize((dw, dh), Image.Resampling.BILINEAR).resize(
-                (cx2 - cx1, cy2 - cy1), Image.Resampling.NEAREST
-            )
-            surf, _keep = pil_to_cairo_surface(pix)
+            key = (cx1, cy1, cx2, cy2, lw)
+            cached = ann.get("_blur_cache")
+            if cached is not None and cached[0] == key:
+                surf = cached[1]
+            else:
+                crop = src_pil.crop((cx1, cy1, cx2, cy2))
+                block = max(6, int(lw * 2.5))
+                dw = max(1, (cx2 - cx1) // block)
+                dh = max(1, (cy2 - cy1) // block)
+                pix = crop.resize((dw, dh), Image.Resampling.BILINEAR).resize(
+                    (cx2 - cx1, cy2 - cy1), Image.Resampling.NEAREST
+                )
+                surf, keep = pil_to_cairo_surface(pix)
+                ann["_blur_cache"] = (key, surf, keep)
             cr.set_source_surface(surf, cx1 - ox, cy1 - oy)
             cr.paint()
     elif kind == "text":
@@ -321,7 +328,8 @@ def acquire_pid():
     os.makedirs(RUNTIME_DIR, exist_ok=True)
     if os.path.exists(PID_FILE):
         try:
-            old = int(open(PID_FILE, "r", encoding="utf-8").read().strip())
+            with open(PID_FILE, "r", encoding="utf-8") as f:
+                old = int(f.read().strip())
             if old != os.getpid():
                 try:
                     os.kill(old, signal.SIGTERM)
@@ -337,8 +345,11 @@ def acquire_pid():
 
 def release_pid():
     try:
-        if os.path.exists(PID_FILE) and int(open(PID_FILE, "r", encoding="utf-8").read().strip()) == os.getpid():
-            os.remove(PID_FILE)
+        if os.path.exists(PID_FILE):
+            with open(PID_FILE, "r", encoding="utf-8") as f:
+                pid = int(f.read().strip())
+            if pid == os.getpid():
+                os.remove(PID_FILE)
     except Exception:
         pass
 

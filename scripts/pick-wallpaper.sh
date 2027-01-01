@@ -3,7 +3,7 @@
 # Supports: ./pick-wallpaper.sh [--random|--dmenu]
 set -euo pipefail
 
-ROOT="$HOME/dotfiles-mango"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WP_DIR="$HOME/Pictures/Wallpapers"
 mkdir -p "$WP_DIR"
 

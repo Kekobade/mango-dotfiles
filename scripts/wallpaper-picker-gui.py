@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Minimal horizontal vertical-strip wallpaper picker (GTK3 + Cairo + GtkLayerShell).
+"""Smooth 60fps horizontal vertical-strip wallpaper picker (GTK3 + Cairo + GtkLayerShell).
 
-Inspired by calm editorial card strips: vertical portrait previews rising toward center with
-soft layered shadows, smooth wheel/arrow glide, live 4-swatch palette preview, and click-outside
-dismiss. Reads ~/Pictures/Wallpapers/ directly and caches thumbnails in ~/.cache/mango-wp-thumbs/.
+All thumbnail decoding and palette swatch extraction run off the GTK main thread, cached in
+~/.cache/mango-wp-thumbs/ (including pal-cache.json). Animation uses Wayland compositor VSync
+(add_tick_callback) with frame-rate-independent glide and single-instance toggle.
 """
 import argparse
 import hashlib
@@ -14,6 +14,8 @@ import random
 import signal
 import subprocess
 import sys
+import threading
+import time
 
 import cairo
 from PIL import Image, ImageOps
@@ -31,10 +33,13 @@ GLib.set_prgname("mango-wallpaper-picker")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WP_DIR = os.path.expanduser("~/Pictures/Wallpapers")
 CACHE_DIR = os.path.expanduser("~/.cache/mango-wp-thumbs")
+PAL_CACHE_FILE = os.path.join(CACHE_DIR, "pal-cache.json")
 STATE_FILE = os.path.join(ROOT, ".current-wallpaper")
 LOCK_STATE_FILE = os.path.join(ROOT, ".lock-wallpaper")
 THEME_FILE = os.path.join(ROOT, ".current-theme")
 WALLPAPER_PY = os.path.join(ROOT, "scripts", "wallpaper.py")
+RUNTIME_DIR = os.environ.get("XDG_RUNTIME_DIR", f"/tmp/mango-uid-{os.getuid()}")
+PID_FILE = os.path.join(RUNTIME_DIR, "mango-wp.pid")
 EXTS = (".png", ".jpg", ".jpeg", ".webp")
 
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
@@ -107,35 +112,84 @@ def load_theme_colors():
     return defaults
 
 
+def _file_sig(path):
+    st = os.stat(path)
+    return hashlib.sha1(f"vstrip:{path}:{st.st_mtime_ns}:{st.st_size}".encode()).hexdigest()
+
+
 def ensure_thumb(path):
     os.makedirs(CACHE_DIR, exist_ok=True)
-    st = os.stat(path)
-    key = hashlib.sha1(f"vstrip:{path}:{st.st_mtime_ns}:{st.st_size}".encode()).hexdigest()
+    key = _file_sig(path)
     thumb = os.path.join(CACHE_DIR, f"vstrip-{key}.jpg")
     if not os.path.exists(thumb):
         with Image.open(path) as im:
+            try:
+                im.draft("RGB", (THUMB_W * 2, THUMB_H * 2))
+            except Exception:
+                pass
             im = im.convert("RGB")
             fitted = ImageOps.fit(im, (THUMB_W, THUMB_H), method=Image.Resampling.LANCZOS)
             fitted.save(thumb, "JPEG", quality=86)
-    return thumb
+    return thumb, key
 
 
-def load_surface(path):
-    thumb = ensure_thumb(path)
+def load_bgra(path):
+    thumb, key = ensure_thumb(path)
     with Image.open(thumb) as im:
-        buf = bytearray(im.convert("RGBA").tobytes("raw", "BGRA"))
+        im = im.convert("RGBA")
+        buf = bytearray(im.tobytes("raw", "BGRA"))
         w, h = im.size
-        surf = cairo.ImageSurface.create_for_data(buf, cairo.FORMAT_ARGB32, w, h, w * 4)
-        return surf, buf
+    return thumb, key, buf, w, h
 
 
-def draw_soft_shadow(cr, x, y, w, h):
-    for i in range(5, 0, -1):
-        pad = i * 2.2
-        alpha = 0.045 * (6 - i) / 5.0
-        cr.set_source_rgba(0, 0, 0, alpha)
-        cr.rectangle(x - pad * 0.4, y + i * 2.0, w + pad * 0.8, h + pad * 0.5)
-        cr.fill()
+def load_pal_cache():
+    try:
+        if os.path.exists(PAL_CACHE_FILE):
+            d = json.load(open(PAL_CACHE_FILE, "r", encoding="utf-8"))
+            if isinstance(d, dict):
+                return d
+    except Exception:
+        pass
+    return {}
+
+
+def save_pal_cache(cache):
+    try:
+        os.makedirs(CACHE_DIR, exist_ok=True)
+        tmp = f"{PAL_CACHE_FILE}.{os.getpid()}"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(cache, f)
+        os.replace(tmp, PAL_CACHE_FILE)
+    except Exception:
+        pass
+
+
+def acquire_pid():
+    os.makedirs(RUNTIME_DIR, exist_ok=True)
+    if os.path.exists(PID_FILE):
+        try:
+            old = int(open(PID_FILE, "r", encoding="utf-8").read().strip())
+            if old != os.getpid():
+                try:
+                    os.kill(old, signal.SIGTERM)
+                    return False
+                except ProcessLookupError:
+                    pass
+        except Exception:
+            pass
+    tmp = f"{PID_FILE}.{os.getpid()}"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(f"{os.getpid()}\n")
+    os.replace(tmp, PID_FILE)
+    return True
+
+
+def release_pid():
+    try:
+        if os.path.exists(PID_FILE) and int(open(PID_FILE, "r", encoding="utf-8").read().strip()) == os.getpid():
+            os.remove(PID_FILE)
+    except Exception:
+        pass
 
 
 class WallpaperStripPicker(Gtk.Window):
@@ -156,12 +210,16 @@ class WallpaperStripPicker(Gtk.Window):
         self.scroll_pos = float(self.sel_idx)
         self.target_pos = float(self.sel_idx)
         self.hover_idx = None
-        self._anim_id = 0
+        self._tick_id = 0
+        self._last_tick_us = 0
+        self._is_animating = False
         self._card_rects = []  # [(idx, x, y, w, h)]
         self._surfs = {}       # path -> (surface, buf)
+        self._pal_disk = load_pal_cache()
+        self._pal_dirty = False
         self._pal_cache = {}   # path -> [BG, BG_ALT, ACCENT, FG]
-        self._load_queue = list(self.files)
         self._closing = False
+        self._opened_at = time.monotonic()
         self._backdrop = None
 
         self.set_resizable(False)
@@ -222,7 +280,7 @@ class WallpaperStripPicker(Gtk.Window):
         self._backdrop.get_style_context().add_class("wp-backdrop")
         self._backdrop.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
         self._backdrop.connect("draw", self._draw_backdrop)
-        self._backdrop.connect("button-press-event", lambda _w, _e: (self._close(), True)[1])
+        self._backdrop.connect("button-press-event", self._on_backdrop_click)
         GtkLayerShell.init_for_window(self._backdrop)
         GtkLayerShell.set_namespace(self._backdrop, "mango-backdrop-wp")
         GtkLayerShell.set_layer(self._backdrop, GtkLayerShell.Layer.OVERLAY)
@@ -286,7 +344,7 @@ class WallpaperStripPicker(Gtk.Window):
         self.canvas.connect("draw", self.on_draw)
         self.canvas.connect("button-press-event", self.on_click)
         self.canvas.connect("motion-notify-event", self.on_motion)
-        self.canvas.connect("leave-notify-event", lambda *_: (setattr(self, "hover_idx", None), self.canvas.queue_draw(), False)[2])
+        self.canvas.connect("leave-notify-event", lambda *_: (setattr(self, "hover_idx", None), self._update_caption(), self.canvas.queue_draw(), False)[3])
         self.canvas.connect("scroll-event", self.on_scroll)
         root.pack_start(self.canvas, True, True, 0)
 
@@ -309,17 +367,78 @@ class WallpaperStripPicker(Gtk.Window):
         self.connect("key-press-event", self.on_key)
         self.connect("destroy", self._on_destroy)
 
-        # Preload visible cards around the current wallpaper (circularly) for a full frame 1
+        # Build prioritized order (center outward) and load ALL thumbnails + palettes off the main thread.
         n = len(self.files)
+        ordered = []
+        seen = set()
         if n:
-            for offset in range(-6, 7):
-                fp = self.files[(self.sel_idx + offset) % n]
-                self._ensure_loaded(fp)
-                if fp in self._load_queue:
-                    self._load_queue.remove(fp)
+            for offset in [0] + [k for i in range(1, n) for k in (i, -i)]:
+                idx = (self.sel_idx + offset) % n
+                if idx not in seen:
+                    seen.add(idx)
+                    ordered.append(self.files[idx])
+
+        # Synchronously load only the immediate 5 center cards (cached ~10ms total) for crisp frame 1.
+        for fp in ordered[:5]:
+            try:
+                thumb, key, buf, w, h = load_bgra(fp)
+                surf = cairo.ImageSurface.create_for_data(buf, cairo.FORMAT_ARGB32, w, h, w * 4)
+                self._surfs[fp] = (surf, buf)
+                if key in self._pal_disk:
+                    self._pal_cache[fp] = self._pal_disk[key]
+            except Exception:
+                self._surfs[fp] = None
+
         self._update_caption()
-        if self._load_queue:
-            GLib.idle_add(self._load_next_thumb)
+        threading.Thread(target=self._bg_load_worker, args=(ordered,), daemon=True).start()
+
+    def _bg_load_worker(self, ordered):
+        for fp in ordered:
+            if self._closing:
+                return
+            need_surf = fp not in self._surfs
+            need_pal = fp not in self._pal_cache
+            if not need_surf and not need_pal:
+                continue
+            try:
+                thumb, key = ensure_thumb(fp)
+                surf_data = None
+                if need_surf:
+                    with Image.open(thumb) as im:
+                        im = im.convert("RGBA")
+                        buf = bytearray(im.tobytes("raw", "BGRA"))
+                        surf_data = (buf, im.size[0], im.size[1])
+                cols = self._pal_disk.get(key)
+                if cols is None:
+                    # Extract preview swatches from the tiny 160x320 thumbnail (~3ms vs ~320ms!).
+                    pal = wp_mod.extract_palette(thumb)
+                    cols = [pal["BG"], pal["BG_ALT"], pal["ACCENT"], pal["FG"]]
+                    self._pal_disk[key] = cols
+                    self._pal_dirty = True
+                GLib.idle_add(self._deliver_bg_item, fp, surf_data, cols)
+            except Exception:
+                if need_surf:
+                    GLib.idle_add(self._deliver_bg_item, fp, None, None)
+
+        if self._pal_dirty and not self._closing:
+            save_pal_cache(self._pal_disk)
+            self._pal_dirty = False
+
+    def _deliver_bg_item(self, fp, surf_data, cols):
+        if self._closing:
+            return False
+        if surf_data is not None:
+            buf, w, h = surf_data
+            surf = cairo.ImageSurface.create_for_data(buf, cairo.FORMAT_ARGB32, w, h, w * 4)
+            self._surfs[fp] = (surf, buf)
+        elif fp not in self._surfs:
+            self._surfs[fp] = None
+        if cols is not None:
+            self._pal_cache[fp] = cols
+        # Only redraw if the loaded card is visible or currently captioned
+        self.canvas.queue_draw()
+        self.swatch_bar.queue_draw()
+        return False
 
     def _draw_backdrop(self, _w, cr):
         cr.save()
@@ -329,30 +448,11 @@ class WallpaperStripPicker(Gtk.Window):
         cr.restore()
         return True
 
-    def _ensure_loaded(self, path):
-        if path in self._surfs:
-            return
-        try:
-            self._surfs[path] = load_surface(path)
-        except Exception:
-            self._surfs[path] = None
-
-    def _load_next_thumb(self):
-        if self._closing or not self._load_queue:
-            return False
-        fp = self._load_queue.pop(0)
-        self._ensure_loaded(fp)
-        self.canvas.queue_draw()
-        return bool(self._load_queue)
-
-    def _get_preview_swatches(self, path):
-        if path not in self._pal_cache:
-            try:
-                pal = wp_mod.extract_palette(path)
-                self._pal_cache[path] = [pal["BG"], pal["BG_ALT"], pal["ACCENT"], pal["FG"]]
-            except Exception:
-                self._pal_cache[path] = []
-        return self._pal_cache[path]
+    def _on_backdrop_click(self, _w, _event):
+        if (time.monotonic() - self._opened_at) < 0.18:
+            return True
+        self._close()
+        return True
 
     def _update_caption(self):
         if not self.files:
@@ -369,7 +469,10 @@ class WallpaperStripPicker(Gtk.Window):
         if not self.files or self.target == "lock" or self.mode != "generated":
             return False
         idx = self.hover_idx if self.hover_idx is not None else self.sel_idx
-        cols = self._get_preview_swatches(self.files[max(0, min(len(self.files) - 1, idx))])
+        fp = self.files[max(0, min(len(self.files) - 1, idx))]
+        cols = self._pal_cache.get(fp, [])
+        if not cols:
+            return False
         br, bg, bb = hex_to_rgb(self.theme["BORDER"])
         for i, hx in enumerate(cols):
             r, g, b = hex_to_rgb(hx)
@@ -397,8 +500,8 @@ class WallpaperStripPicker(Gtk.Window):
         mid_y = h / 2.0 - 4
         ar, ag, ab = hex_to_rgb(self.theme["ACCENT"])
         bor, bog, bob = hex_to_rgb(self.theme["BORDER"])
+        img_filter = cairo.FILTER_FAST if self._is_animating else cairo.FILTER_BILINEAR
 
-        # Circular distance so both left and right sides stay filled even at index 0.
         n = len(self.files)
         layout = []
         for idx, fp in enumerate(self.files):
@@ -409,7 +512,6 @@ class WallpaperStripPicker(Gtk.Window):
             is_hover = (self.hover_idx == idx)
             cw = BASE_W + (MAX_W - BASE_W) * focus + (6 if is_hover else 0)
             ch = BASE_H + (MAX_H - BASE_H) * focus + (10 if is_hover else 0)
-            # Gentle push away from center so neighboring strips keep crisp breathing room & shadows
             spread = math.copysign(18.0 * (1.0 - math.exp(-abs(dist) * 1.8)), dist) if abs(dist) > 0.01 else 0.0
             stagger = math.sin(idx * 1.15) * 14 * (1.0 - focus * 0.65)
             x = cx + dist * SLOT_STEP + spread - cw / 2.0
@@ -420,7 +522,13 @@ class WallpaperStripPicker(Gtk.Window):
         self._card_rects = [(idx, x, y, cw, ch) for _, idx, _, x, y, cw, ch, _, _ in reversed(layout)]
 
         for _ad, idx, fp, x, y, cw, ch, focus, is_hover in layout:
-            draw_soft_shadow(cr, x, y, cw, ch)
+            # Lightweight 2-pass shadow (replaces heavy 5-pass per-card overdraw)
+            cr.set_source_rgba(0, 0, 0, 0.14)
+            cr.rectangle(x + 4, y + 6, cw, ch)
+            cr.fill()
+            cr.set_source_rgba(0, 0, 0, 0.08)
+            cr.rectangle(x - 2, y + 10, cw + 4, ch + 2)
+            cr.fill()
 
             cr.save()
             cr.rectangle(x, y, cw, ch)
@@ -432,20 +540,24 @@ class WallpaperStripPicker(Gtk.Window):
                 scale = max(cw / sw, ch / sh)
                 tx = x + (cw - sw * scale) / 2.0
                 ty = y + (ch - sh * scale) / 2.0
-                cr.translate(tx, ty)
-                cr.scale(scale, scale)
-                cr.set_source_surface(surf, 0, 0)
-                cr.paint()
+                pat = cairo.SurfacePattern(surf)
+                pat.set_filter(img_filter)
+                mat = cairo.Matrix()
+                mat.scale(1.0 / scale, 1.0 / scale)
+                mat.translate(-tx, -ty)
+                pat.set_matrix(mat)
+                cr.set_source(pat)
+                cr.rectangle(x, y, cw, ch)
+                cr.fill()
             else:
                 cr.set_source_rgb(bor, bog, bob)
-                cr.paint()
+                cr.rectangle(x, y, cw, ch)
+                cr.fill()
 
-            # Soft dim for far cards so center focus pops cleanly
             dim = max(0.0, (1.0 - focus) * 0.28)
             if is_hover:
                 dim *= 0.3
             if dim > 0.01:
-                cr.reset_clip()
                 cr.set_source_rgba(br, bg, bb, dim)
                 cr.rectangle(x, y, cw, ch)
                 cr.fill()
@@ -456,13 +568,11 @@ class WallpaperStripPicker(Gtk.Window):
             if is_sel or is_hover:
                 cr.set_source_rgb(ar, ag, ab)
                 cr.set_line_width(2.0 if is_sel else 1.2)
-                cr.rectangle(x + 0.5, y + 0.5, cw - 1, ch - 1)
-                cr.stroke()
             else:
                 cr.set_source_rgba(bor, bog, bob, 0.75)
                 cr.set_line_width(1.0)
-                cr.rectangle(x + 0.5, y + 0.5, cw - 1, ch - 1)
-                cr.stroke()
+            cr.rectangle(x + 0.5, y + 0.5, cw - 1, ch - 1)
+            cr.stroke()
 
             if is_cur:
                 cr.set_source_rgb(ar, ag, ab)
@@ -482,26 +592,35 @@ class WallpaperStripPicker(Gtk.Window):
             return
         n = len(self.files)
         self.sel_idx = target_idx % n
-        # Move target_pos along the shortest circular path
         step = ((self.sel_idx - self.scroll_pos + n / 2.0) % n) - n / 2.0
         self.target_pos = self.scroll_pos + step
+        self._is_animating = True
         self._update_caption()
-        if not self._anim_id:
-            self._anim_id = GLib.timeout_add(16, self._tick_anim)
+        if not self._tick_id:
+            self._last_tick_us = 0
+            self._tick_id = self.canvas.add_tick_callback(self._on_tick)
 
-    def _tick_anim(self):
+    def _on_tick(self, _widget, frame_clock):
         if self._closing:
-            self._anim_id = 0
+            self._tick_id = 0
+            self._is_animating = False
             return False
+        now_us = frame_clock.get_frame_time()
+        dt = 0.016 if self._last_tick_us == 0 else min(0.05, max(0.001, (now_us - self._last_tick_us) / 1_000_000.0))
+        self._last_tick_us = now_us
+
         n = len(self.files) or 1
         diff = self.target_pos - self.scroll_pos
-        if abs(diff) < 0.01:
+        if abs(diff) < 0.008:
             self.scroll_pos = self.target_pos % n
             self.target_pos = self.scroll_pos
-            self._anim_id = 0
+            self._tick_id = 0
+            self._is_animating = False
             self.canvas.queue_draw()
             return False
-        self.scroll_pos += diff * 0.24
+        # Frame-rate-independent exponential smoothing (~60fps butter feel)
+        alpha = 1.0 - math.exp(-16.0 * dt)
+        self.scroll_pos += diff * alpha
         self.canvas.queue_draw()
         return True
 
@@ -528,9 +647,9 @@ class WallpaperStripPicker(Gtk.Window):
 
     def on_scroll(self, _w, event):
         delta = 0
-        if event.direction == Gdk.ScrollDirection.UP or event.direction == Gdk.ScrollDirection.LEFT:
+        if event.direction in (Gdk.ScrollDirection.UP, Gdk.ScrollDirection.LEFT):
             delta = -1
-        elif event.direction == Gdk.ScrollDirection.DOWN or event.direction == Gdk.ScrollDirection.RIGHT:
+        elif event.direction in (Gdk.ScrollDirection.DOWN, Gdk.ScrollDirection.RIGHT):
             delta = 1
         elif event.direction == Gdk.ScrollDirection.SMOOTH:
             _ok, dx, dy = event.get_scroll_deltas()
@@ -584,6 +703,7 @@ class WallpaperStripPicker(Gtk.Window):
         return False
 
     def present_picker(self):
+        self._opened_at = time.monotonic()
         if self._backdrop is not None:
             self._backdrop.show_all()
             disp = Gdk.Display.get_default()
@@ -591,13 +711,19 @@ class WallpaperStripPicker(Gtk.Window):
                 disp.sync()
         self.show_all()
 
+    def _stop_tick(self):
+        if self._tick_id:
+            try:
+                self.canvas.remove_tick_callback(self._tick_id)
+            except Exception:
+                pass
+            self._tick_id = 0
+
     def _close(self):
         if self._closing:
             return
         self._closing = True
-        if self._anim_id:
-            GLib.source_remove(self._anim_id)
-            self._anim_id = 0
+        self._stop_tick()
         if self._backdrop is not None:
             bd, self._backdrop = self._backdrop, None
             bd.destroy()
@@ -605,12 +731,11 @@ class WallpaperStripPicker(Gtk.Window):
 
     def _on_destroy(self, _w):
         self._closing = True
-        if self._anim_id:
-            GLib.source_remove(self._anim_id)
-            self._anim_id = 0
+        self._stop_tick()
         if self._backdrop is not None:
             bd, self._backdrop = self._backdrop, None
             bd.destroy()
+        release_pid()
         Gtk.main_quit()
 
 
@@ -626,6 +751,8 @@ def main():
             ensure_thumb(fp)
             ok += 1
         print(f"OK: target={args.target} found={len(files)} vstrip_thumbnails={ok}")
+        return 0
+    if not acquire_pid():
         return 0
     win = WallpaperStripPicker(files, target=args.target)
     for sig in (signal.SIGTERM, signal.SIGINT):

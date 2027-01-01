@@ -61,6 +61,7 @@ fi
 
 MANGO_CFG="$(render_template "$ROOT/mango/config.conf" "mango/config.conf")"
 WAYBAR_CFG="$(render_template "$ROOT/waybar/config.jsonc" "waybar/config.jsonc")"
+QT6CT_CFG="$(render_template "$ROOT/qt/qt6ct.conf" "qt/qt6ct.conf")"
 
 link_one "$ROOT/foot/foot.ini"                 "$HOME/.config/foot/foot.ini"
 link_one "$ROOT/foot/theme.ini"                "$HOME/.config/foot/theme.ini"
@@ -75,14 +76,17 @@ link_one "$ROOT/gtklock/config.ini"            "$HOME/.config/gtklock/config.ini
 link_one "$ROOT/gtklock/style.css"             "$HOME/.config/gtklock/style.css"
 link_one "$MANGO_CFG"                          "$HOME/.config/mango/config.conf"
 link_one "$ROOT/mango/theme.conf"              "$HOME/.config/mango/theme.conf"
+link_one "$ROOT/mango/opacity.conf"                "$HOME/.config/mango/opacity.conf"
 link_one "$ROOT/xdg-desktop-portal-wlr/config" "$HOME/.config/xdg-desktop-portal-wlr/config"
 link_one "$ROOT/swappy/config"                 "$HOME/.config/swappy/config"
 link_one "$ROOT/rofi/config.rasi"              "$HOME/.config/rofi/config.rasi"
 link_one "$ROOT/rofi/colors.rasi"              "$HOME/.config/rofi/colors.rasi"
 link_one "$ROOT/btop/mango.theme"              "$HOME/.config/btop/themes/mango.theme"
-link_one "$ROOT/qt/qt6ct.conf"                 "$HOME/.config/qt6ct/qt6ct.conf"
+link_one "$QT6CT_CFG"                          "$HOME/.config/qt6ct/qt6ct.conf"
 link_one "$ROOT/kde/MangoTheme.colors"         "$HOME/.local/share/color-schemes/MangoTheme.colors"
 link_one "$ROOT/tmux/tmux.conf"                "$HOME/.tmux.conf"
+link_one "$ROOT/nvim/init.lua"                 "$HOME/.config/nvim/init.lua"
+link_one "$ROOT/nvim/lua/mango-theme.lua"      "$HOME/.config/nvim/lua/mango-theme.lua"
 
 echo ""
 echo "Done. Log into the 'Mango' session at your login screen (KDE Plasma untouched)."

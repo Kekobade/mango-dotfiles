@@ -32,11 +32,18 @@ class CalendarPanel(LayerPanel):
         self.cal = Gtk.Calendar()
         self.root.pack_start(self.cal, True, True, 4)
 
+        self._tick_id = 0
         self._tick()
-        GLib.timeout_add_seconds(1, self._tick)
+        self._tick_id = GLib.timeout_add_seconds(1, self._tick)
+
+    def on_cleanup(self):
+        if self._tick_id:
+            GLib.source_remove(self._tick_id)
+            self._tick_id = 0
 
     def _tick(self):
         if self._closing:
+            self._tick_id = 0
             return False
         now = datetime.datetime.now()
         self.time_lbl.set_text(now.strftime("%H:%M:%S"))

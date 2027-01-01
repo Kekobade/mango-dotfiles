@@ -12,7 +12,7 @@
 
 set -euo pipefail
 
-ROOT="$HOME/dotfiles-mango"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SHOT_DIR="$HOME/Pictures/Screenshots"
 REC_DIR="$HOME/Videos/Recordings"
 THEME_ENV="$ROOT/mango/capture-theme.env"

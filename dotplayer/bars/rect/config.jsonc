@@ -1,0 +1,172 @@
+{
+  "layer": "top",
+  "position": "top",
+  "height": 24,
+  "spacing": 0,
+  "modules-left": [
+    "custom/launcher",
+    "ext/workspaces",
+    "custom/layout",
+    "wlr/taskbar"
+  ],
+  "modules-center": [
+    "clock"
+  ],
+  "modules-right": [
+    "image#media-art",
+    "custom/media",
+    "custom/cava",
+    "custom/clipboard",
+    "backlight",
+    "bluetooth",
+    "network",
+    "pulseaudio",
+    "battery",
+    "group/tray-drawer",
+    "custom/power"
+  ],
+  "custom/launcher": {
+    "format": "",
+    "on-click": "rofi -show drun",
+    "tooltip-format": "Apps"
+  },
+  "ext/workspaces": {
+    "format": "{name}",
+    "ignore-hidden": false,
+    "on-click": "activate",
+    "sort-by-id": true
+  },
+  "custom/layout": {
+    "exec": "__ROOT__/scripts/waybar-layout.sh",
+    "restart-interval": 3,
+    "on-click": "mmsg dispatch switch_layout",
+    "tooltip": false
+  },
+  "wlr/taskbar": {
+    "format": "'{title}'",
+    "max-length": 28,
+    "all-outputs": false,
+    "active-first": false,
+    "active-only": true,
+    "on-click": "activate",
+    "on-click-middle": "close",
+    "tooltip-format": "{title}"
+  },
+  "clock": {
+    "interval": 30,
+    "format": "󰥔 {:%H:%M}",
+    "tooltip-format": "{:%A, %B %d, %Y}",
+    "on-click": "true"
+  },
+  "image#media-art": {
+    "exec": "python3 __ROOT__/scripts/media-art.py",
+    "size": 16,
+    "interval": 3,
+    "tooltip": false,
+    "on-click": "__ROOT__/scripts/media-status.sh play-pause",
+    "on-click-right": "__ROOT__/scripts/media-status.sh play-pause",
+    "on-scroll-up": "__ROOT__/scripts/media-status.sh next",
+    "on-scroll-down": "__ROOT__/scripts/media-status.sh previous"
+  },
+  "custom/media": {
+    "exec": "__ROOT__/scripts/media-status.sh",
+    "return-type": "json",
+    "interval": 3,
+    "max-length": 30,
+    "on-click": "__ROOT__/scripts/media-status.sh play-pause",
+    "on-click-right": "__ROOT__/scripts/media-status.sh play-pause",
+    "on-scroll-up": "__ROOT__/scripts/media-status.sh next",
+    "on-scroll-down": "__ROOT__/scripts/media-status.sh previous"
+  },
+  "custom/cava": {
+    "exec": "python3 __ROOT__/scripts/media-cava.py",
+    "return-type": "json",
+    "restart-interval": 2,
+    "tooltip": false,
+    "on-click": "__ROOT__/scripts/media-status.sh play-pause",
+    "on-click-right": "__ROOT__/scripts/media-status.sh play-pause"
+  },
+  "custom/clipboard": {
+    "format": "󰅍",
+    "on-click": "cliphist list | rofi -dmenu | cliphist decode | wl-copy",
+    "tooltip-format": "Clipboard"
+  },
+  "backlight": {
+    "format": "󰃟",
+    "on-click": "true",
+    "on-scroll-up": "brightnessctl set +5%",
+    "on-scroll-down": "brightnessctl set 5%-",
+    "tooltip-format": "Display · {percent}%"
+  },
+  "bluetooth": {
+    "format": "󰂯",
+    "format-connected": "󰂯",
+    "format-disabled": "󰂲",
+    "on-click": "true",
+    "on-click-right": "bluetoothctl power off || bluetoothctl power on",
+    "tooltip-format": "Bluetooth · {status}",
+    "tooltip-format-connected": "Bluetooth · {device_enumerate}",
+    "tooltip-format-enumerate-connected": "{device_alias}"
+  },
+  "network": {
+    "interval": 5,
+    "format-wifi": "{icon}",
+    "format-icons": ["󰤯", "󰤟", "󰤢", "󰤥", "󰤨"],
+    "format-ethernet": "󰈀",
+    "format-disconnected": "󰤭",
+    "on-click": "true",
+    "on-click-right": "sh -c '[ \"$(nmcli radio wifi)\" = enabled ] && nmcli radio wifi off || nmcli radio wifi on'",
+    "tooltip-format-wifi": "Wi-Fi · {essid} ({signalStrength}%)",
+    "tooltip-format-ethernet": "Ethernet · {ifname}",
+    "tooltip-format-disconnected": "Wi-Fi · Disconnected"
+  },
+  "pulseaudio": {
+    "scroll-step": 5,
+    "format": "󰕾 {volume}%{format_source}",
+    "format-muted": "󰝟{format_source}",
+    "format-source": "",
+    "format-source-muted": " 󰍭",
+    "on-click": "pavucontrol",
+    "on-click-middle": "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle",
+    "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
+    "on-scroll-up": "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+",
+    "on-scroll-down": "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-",
+    "tooltip-format": "Volume · {volume}%\n{desc}"
+  },
+  "battery": {
+    "interval": 30,
+    "states": {
+      "warning": 25,
+      "critical": 12
+    },
+    "format": "󰁹 {capacity}%",
+    "format-charging": "󰂄 {capacity}%",
+    "on-click": "true",
+    "tooltip-format": "Battery · {capacity}% ({timeTo})"
+  },
+  "group/tray-drawer": {
+    "orientation": "inherit",
+    "drawer": {
+      "transition-duration": 160,
+      "click-to-reveal": true,
+      "children-class": "tray-child"
+    },
+    "modules": [
+      "custom/tray-toggle",
+      "tray"
+    ]
+  },
+  "custom/tray-toggle": {
+    "format": "◂",
+    "tooltip-format": "System tray"
+  },
+  "tray": {
+    "icon-size": 13,
+    "spacing": 5
+  },
+  "custom/power": {
+    "format": "󰐥",
+    "on-click": "swaylock",
+    "tooltip-format": "Power"
+  }
+}

@@ -56,6 +56,10 @@ def adjust_lightness_for_contrast(target_rgb, bg_rgb, min_ratio, prefer_lighter)
 
 def extract_palette(image_path):
     with Image.open(image_path) as im:
+        try:
+            im.draft("RGB", (400, 240))
+        except Exception:
+            pass
         im = im.convert("RGB")
         im.thumbnail((200, 120))
         quant = im.quantize(colors=12, method=Image.Quantize.MEDIANCUT)
