@@ -2,15 +2,15 @@
 
 Minimal **MangoWM** dotfiles for Fedora (keeps KDE Plasma intact).
 
-![desktop](showcase/images/3.png)
+![desktop](screenshots/3.png)
 
-![wallpaper picker](showcase/images/6.png)
+![wallpaper picker](screenshots/6.png)
 
-![capture overlay](showcase/images/2.png)
+![capture overlay](screenshots/2.png)
 
 | Settings | Display & Focus | Calendar |
 |---|---|---|
-| ![settings](showcase/images/5.png) | ![display](showcase/images/4.png) | ![calendar](showcase/images/1.png) |
+| ![settings](screenshots/5.png) | ![display](screenshots/4.png) | ![calendar](screenshots/1.png) |
 
 ## Install (Fedora 45)
 
@@ -22,7 +22,7 @@ sudo dnf install mango mango-contrib jetbrains-mono-fonts foot waybar fuzzel mak
 ```
 
 ```bash
-git clone https://github.com/kekobade/mango-dotfiles.git ~/dotfiles-mango
+git clone https://github.com/YOUR_USERNAME/mango-dotfiles.git ~/dotfiles-mango
 cd ~/dotfiles-mango
 ./apply-configs.sh
 ```
@@ -48,10 +48,6 @@ Drop wallpapers into `~/Pictures/Wallpapers/`, choose **Mango** at login, and pr
 | `Super+Alt+A / B / W / L` | Audio / Bluetooth / Wi-Fi / Display |
 | `Super+/` | Keybinding sheet |
 | `Super+Shift+R` / `Super+Shift+E` | Reload / Exit |
-
-## MangoCapture
-
-https://github.com/Kekobade/mangocapture
 
 ## Uninstall
 
