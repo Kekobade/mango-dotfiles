@@ -22,10 +22,14 @@ sudo dnf install mango mango-contrib jetbrains-mono-fonts foot waybar fuzzel mak
 ```
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/mango-dotfiles.git ~/dotfiles-mango
+git clone https://github.com/kekobade/mango-dotfiles.git ~/dotfiles-mango
 cd ~/dotfiles-mango
 ./apply-configs.sh
 ```
+
+## Installation Of MangoCapture
+
+Github Repo: https://github.com/kekobade/mangocapture
 
 Drop wallpapers into `~/Pictures/Wallpapers/`, choose **Mango** at login, and press `Super+Shift+P`.
 
